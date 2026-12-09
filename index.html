@@ -355,7 +355,7 @@ renderResultPanel=function(){if(isMileSplitEvent()){const r=selectedRace();if(!r
 function validTeam(value){return TeamScoring.validTeam(value);}
 function renderTeamScores(){
  const panel=$("teamScoresPanel"), race=selectedRace();
- const visible=race && raceCategory(race)!=="upcoming";
+ const visible=race && race.team_scoring_mode!=="none" && raceCategory(race)!=="upcoming";
  panel.classList.toggle("hidden",!visible);
  panel.innerHTML=visible ? '<section class="team-score-section"><h3>Team Scores</h3>'+TeamScoring.html(race,results,esc,$("genderFilter").value)+'</section>' : "";
 }
