@@ -14,6 +14,7 @@ const TeamScoring = (() => {
   }
   function compare(a,b) { return a < b ? -1 : a > b ? 1 : 0; }
   function standings(race, rows) {
+    if (race?.team_scoring_mode === "none") return {mode:"none",teams:[],excluded:{}};
     const mode = Object.hasOwn(methods, race?.team_scoring_mode) ? race.team_scoring_mode : "standard";
     const open = mode === "open", n = mode === "short" ? 3 : 5;
     const groups = new Map(), divisions = new Map(), seen = new Set(), excluded = {};
@@ -97,6 +98,7 @@ const TeamScoring = (() => {
     return String(cents/100n)+"."+String(cents%100n).padStart(2,"0")+"%";
   }
   function html(race,rows,esc,filter="") {
+    if (race?.team_scoring_mode === "none") return "";
     const {mode,teams,excluded}=standings(race,rows);
     const [title,description]=methods[mode];
     const shown=teams.filter(g=>mode==="open" || !filter || division(filter)===g.gender);
