@@ -54,7 +54,42 @@ function showMeetLogo(value){
   logo.onerror=()=>{logo.hidden=true;draw();};
   logo.src=value;
 }
+function timerElapsedMs(r,now=Date.now()){let base=Number(r.timer_elapsed_ms);if(!Number.isFinite(base)||base<0)base=0;const state=timerState(r);if(state==="running"){const sync=Date.parse(r.timer_clock_updated_at||r.updated_at||"");if(Number.isFinite(sync))base+=Math.max(0,now-sync);}return Math.max(0,Math.floor(base));}
+function formatRaceClock(ms){ms=Math.max(0,Math.floor(Number(ms)||0));const cs=Math.floor(ms/10)%100,totalSec=Math.floor(ms/1000),s=totalSec%60,totalMin=Math.floor(totalSec/60),m=totalMin%60,h=Math.floor(totalMin/60);return h>0?`${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}.${String(cs).padStart(2,"0")}`:`${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}.${String(cs).padStart(2,"0")}`;}
+function clockLabel(r){const s=timerState(r);if(s==="paused")return "Paused";if(s==="finished")return "Final Time";if(s==="running")return "Live Race Clock";return "";}
+const clockFields="race_id,timer_state,timer_elapsed_ms,timer_clock_updated_at,updated_at,untimed_finish";
+let clockData=new Map(),clockRequest=0,clockApplied=0,clockLoading=false;
+function acceptClocks(rows,request){
+  if(request<clockApplied)return;
+  clockApplied=request;
+  clockData=new Map(rows.map(r=>[r.race_id,r]));
+  renderClock();
+}
+function renderClock(){
+  const box=$("raceClock");
+  if(!box)return;
+  const r=clockData.get(raceId),label=r&&!r.untimed_finish?clockLabel(r):"";
+  box.hidden=!label;
+  if(!label)return;
+  box.dataset.state=timerState(r);
+  $("clockCaption").textContent=label;
+  $("clockValue").textContent=formatRaceClock(timerElapsedMs(r));
+}
+async function syncClocks(){
+  if(!eventId || !races.length || clockLoading || document.hidden)return;
+  const rev=revision,request=++clockRequest;
+  clockLoading=true;
+  try{
+    const rows=await TeamScoring.allRows(get,"otd_public_races?is_public=eq.true&event_id=eq."+encodeURIComponent(eventId)+"&select="+clockFields+"&order=race_id");
+    if(revision!==rev)return;
+    const changed=rows.some(r=>timerState(r)!==timerState(clockData.get(r.race_id)||{}));
+    acceptClocks(rows,request);
+    if(changed)refresh();
+  }catch{/* Keep ticking from the last published clock sample. */}
+  finally{clockLoading=false;}
+}
 function changeEvent(id){
+  clockData.clear();
   showMeetLogo("");
   revision++;eventId=id;raceId="";page=0;races=[];records=new Map();busy=false;
   const url=new URL(location.href);if(id)url.searchParams.set("event",id);else url.searchParams.delete("event");history.replaceState(null,"",url);
@@ -71,11 +106,12 @@ async function refresh(){
     const event=events.find(e=>e.event_id===eventId);
     showMeetLogo(event?.logo_url||"");
     if(!event){
-      races=[];records.clear();draw();$("sync").textContent=eventId?"Event unavailable":"Select an event";return;
+      races=[];raceId="";clockData.clear();records.clear();draw();$("sync").textContent=eventId?"Event unavailable":"Select an event";return;
     }
     const filter="is_public=eq.true&event_id=eq."+encodeURIComponent(eventId);
+    const request=++clockRequest;
     const [directory,results,entries]=await Promise.all([
-      TeamScoring.allRows(get,"otd_public_races?"+filter+"&select=race_id,race_name,status,publication_status,timer_state,untimed_finish,scheduled_start,team_scoring_mode&order=display_order.asc,created_at.asc,race_id"),
+      TeamScoring.allRows(get,"otd_public_races?"+filter+"&select=race_id,race_name,status,publication_status,timer_state,timer_elapsed_ms,timer_clock_updated_at,updated_at,untimed_finish,scheduled_start,team_scoring_mode&order=display_order.asc,created_at.asc,race_id"),
       TeamScoring.allRows(get,"otd_public_results?"+filter+"&select=race_id,match_id,place,bib,first_name,last_name,gender,team_name,result_state,finish_time,elapsed_ms,open_team_eligible&order=race_id,match_id"),
       TeamScoring.allRows(get,"otd_public_entries?"+filter+"&select=race_id,registration_id,bib,first_name,last_name,team_name,checked_in&order=last_name,first_name,registration_id,race_id")
     ]);
@@ -91,7 +127,7 @@ async function refresh(){
       next.set(r.race_id,{rows:placeRows(r,entryGroups.get(r.race_id)||[],rr,event.integration_provider),teams:r.team_scoring_mode==="none"?[]:TeamScoring.standings(r,rr).teams,category:raceCategory(r)});
     }
     if(!next.has(raceId)||records.get(raceId)?.category!==next.get(raceId)?.category){page=0;nextTurn=0;}
-    races=directory;records=next;
+    races=directory;records=next;acceptClocks(directory,request);
     if(!records.has(raceId))raceId=races[0]?.race_id||"";
     $("sync").textContent="Updated "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
     draw();
@@ -99,6 +135,7 @@ async function refresh(){
   finally{if(rev===revision)busy=false;}
 }
 function draw(animate=false){
+  renderClock();
   const r=races.find(x=>x.race_id===raceId);
   $("rail").innerHTML=races.map(x=>'<button class="race '+(x===r?"current":"")+'" data-race="'+esc(x.race_id)+'"><strong>'+esc(x.race_name)+'</strong>'+badge(x)+'</button>').join("");
   $("rail").querySelector(".current")?.scrollIntoView({block:"nearest"});
@@ -158,4 +195,5 @@ setInterval(()=>{if(!races.length||paused||Date.now()<nextTurn)return;
   if(++page>=Number($("page").dataset.count)){page=0;raceId=races[(races.findIndex(r=>r.race_id===raceId)+1)%races.length].race_id;}
   nextTurn=0;draw(true);
 },400);
+setInterval(renderClock,50);setInterval(syncClocks,3000);
 setInterval(refresh,30000);window.addEventListener("online",refresh);refresh();
