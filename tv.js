@@ -19,6 +19,12 @@ function badge(r){
   const status=raceStatusText(r);
   return '<span class="status '+(status==="Paused"?"paused":raceCategory(r))+'">'+status+'</span>';
 }
+const bibOrder=new Intl.Collator("en",{numeric:true,sensitivity:"base"});
+function comparePreviewBibs(a,b){
+  const left=String(a.bib??"").trim(),right=String(b.bib??"").trim();
+  if(!left || !right)return Number(!left)-Number(!right);
+  return bibOrder.compare(left,right);
+}
 function placeRows(r,entries,results,provider){
   const upcoming=raceCategory(r)==="upcoming";
   const dns=results.filter(x=>x.result_state==="dns");
@@ -27,7 +33,7 @@ function placeRows(r,entries,results,provider){
     // Bridge also publishes checked-in, unfinished Manual/RunSignup entrants in its live non-finisher feed.
     const legacyChecked=new Set(provider==="milesplit"?[]:results.filter(x=>x.result_state==="dnf").map(x=>-Number(x.match_id)-1000000));
     return entries.filter(x=>!dnsIds.has(Number(x.registration_id))).map(x=>({...x,displayPlace:"—",value:x.checked_in||legacyChecked.has(Number(x.registration_id))?"Checked In":"Registered"}))
-      .concat(dns.map(x=>({...x,displayPlace:"DNS",value:"DNS"})));
+      .concat(dns.map(x=>({...x,displayPlace:"DNS",value:"DNS"}))).sort(comparePreviewBibs);
   }
   const finish=results.filter(x=>["matched","finished","live","official"].includes(x.result_state||"matched") && Number(x.place)>0)
     .sort((a,b)=>Number(a.place)-Number(b.place)).map(x=>({...x,displayPlace:x.place,value:x.finish_time||"—"}));
