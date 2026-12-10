@@ -88,7 +88,9 @@ async function syncClocks(){
   }catch{/* Keep ticking from the last published clock sample. */}
   finally{clockLoading=false;}
 }
+function clearRaceLock(){if($("singleRace"))$("singleRace").checked=false;}
 function changeEvent(id){
+  clearRaceLock();
   clockData.clear();
   showMeetLogo("");
   revision++;eventId=id;raceId="";page=0;races=[];records=new Map();busy=false;
@@ -106,7 +108,7 @@ async function refresh(){
     const event=events.find(e=>e.event_id===eventId);
     showMeetLogo(event?.logo_url||"");
     if(!event){
-      races=[];raceId="";clockData.clear();records.clear();draw();$("sync").textContent=eventId?"Event unavailable":"Select an event";return;
+      clearRaceLock();races=[];raceId="";clockData.clear();records.clear();draw();$("sync").textContent=eventId?"Event unavailable":"Select an event";return;
     }
     const filter="is_public=eq.true&event_id=eq."+encodeURIComponent(eventId);
     const request=++clockRequest;
@@ -128,13 +130,14 @@ async function refresh(){
     }
     if(!next.has(raceId)||records.get(raceId)?.category!==next.get(raceId)?.category){page=0;nextTurn=0;}
     races=directory;records=next;acceptClocks(directory,request);
-    if(!records.has(raceId))raceId=races[0]?.race_id||"";
+    if(!records.has(raceId)){clearRaceLock();raceId=races[0]?.race_id||"";}
     $("sync").textContent="Updated "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
     draw();
   }catch(error){if(rev===revision)$("sync").textContent="Connection interrupted · retrying";}
   finally{if(rev===revision)busy=false;}
 }
 function draw(animate=false){
+  if($("singleRace"))$("singleRace").disabled=!raceId;
   renderClock();
   const r=races.find(x=>x.race_id===raceId);
   $("rail").innerHTML=races.map(x=>'<button class="race '+(x===r?"current":"")+'" data-race="'+esc(x.race_id)+'"><strong>'+esc(x.race_name)+'</strong>'+badge(x)+'</button>').join("");
@@ -191,9 +194,16 @@ $("pause").onclick=()=>{paused=!paused;$("pause").textContent=paused?"Resume scr
 $("full").onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{$("sync").textContent="Use your browser’s fullscreen control";}};
 document.addEventListener("fullscreenchange",()=>{$("full").textContent=document.fullscreenElement?"Exit full screen":"Full screen";draw();});
 window.addEventListener("resize",()=>draw());
-setInterval(()=>{if(!races.length||paused||Date.now()<nextTurn)return;
-  if(++page>=Number($("page").dataset.count)){page=0;raceId=races[(races.findIndex(r=>r.race_id===raceId)+1)%races.length].race_id;}
-  nextTurn=0;draw(true);
-},400);
+function advanceScroll(){
+  if(!races.length||paused||Date.now()<nextTurn)return;
+  const count=Number($("page").dataset.count)||1;
+  const single=$("singleRace")?.checked;
+  nextTurn=Date.now()+8000;
+  if(count===1 && (single||races.length===1))return;
+  page=(page+1)%count;
+  if(page===0 && !single)raceId=races[(races.findIndex(r=>r.race_id===raceId)+1)%races.length].race_id;
+  draw(true);
+}
+setInterval(advanceScroll,400);
 setInterval(renderClock,50);setInterval(syncClocks,3000);
 setInterval(refresh,30000);window.addEventListener("online",refresh);refresh();
