@@ -39,7 +39,17 @@ function placeRows(r,entries,results,provider){
   }
   return finish;
 }
+function showMeetLogo(value){
+  const logo=$("meetLogo");
+  if(!value){logo.hidden=true;logo.removeAttribute("src");return;}
+  if(logo.getAttribute("src")===value)return;
+  logo.hidden=true;
+  logo.onload=()=>{logo.hidden=false;draw();};
+  logo.onerror=()=>{logo.hidden=true;draw();};
+  logo.src=value;
+}
 function changeEvent(id){
+  showMeetLogo("");
   revision++;eventId=id;raceId="";page=0;races=[];records=new Map();busy=false;
   const url=new URL(location.href);if(id)url.searchParams.set("event",id);else url.searchParams.delete("event");history.replaceState(null,"",url);
   $("sync").textContent="Loading…";draw();refresh();
@@ -48,11 +58,12 @@ async function refresh(){
   if(busy)return;
   busy=true;const rev=revision;
   try{
-    const events=await TeamScoring.allRows(get,"otd_public_events?is_public=eq.true&select=event_id,event_name,integration_provider&order=updated_at.desc,event_id");
+    const events=await TeamScoring.allRows(get,"otd_public_events?is_public=eq.true&select=event_id,event_name,integration_provider,logo_url&order=updated_at.desc,event_id");
     if(rev!==revision)return;
     $("event").innerHTML='<option value="">Choose an event</option>'+events.map(e=>'<option value="'+esc(e.event_id)+'">'+esc(e.event_name)+'</option>').join("");
     $("event").value=eventId;
     const event=events.find(e=>e.event_id===eventId);
+    showMeetLogo(event?.logo_url||"");
     if(!event){
       races=[];records.clear();draw();$("sync").textContent=eventId?"Event unavailable":"Select an event";return;
     }
