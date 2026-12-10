@@ -40,8 +40,13 @@ footer{margin:0 1.4vw 1.5vh;padding:1.1vh 1.4vw;border-top:3px solid var(--orang
 #teams{display:flex;gap:1.5vw;min-height:1.52em;font-size:clamp(15px,1.35vw,30px)}.teamcell{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:650}.teamcell b{display:inline-block;min-width:1.6em;text-align:center;border-radius:6px;background:#fff0e8;color:#98400e}
 [hidden]{display:none!important}
 @media(max-width:760px){header{flex-wrap:wrap}.brand-kicker,.controls small{display:none}.controls{gap:.25em}.controls button{font-size:12px}main{grid-template-columns:25% minmax(0,1fr)}.runner,.columns{grid-template-columns:9% 12% minmax(0,1fr) minmax(70px,.7fr)}.runner.compact,.columns.compact{grid-template-columns:12% 14% 1fr}.team{display:none}.race{padding:8px}}
+#raceClock{margin-left:auto;flex:none;text-align:right;line-height:1.1;color:var(--navy)}
+#clockValue{display:block;font-size:clamp(22px,2.7vw,60px);font-weight:900;font-variant-numeric:tabular-nums}
+#clockCaption{display:block;font-size:clamp(11px,.9vw,20px);font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#raceClock[data-state="paused"] #clockCaption{color:var(--amber)}
+.race-meta{display:flex;align-items:baseline;gap:.8em;padding-right:1.45vw}.pages{flex:none;font-size:clamp(12px,1vw,22px)}
 </style></head><body>
 <header><div class="brand"><img class="brand-logo" src="otd_logo.png" alt="On The Dime Timing"><div><div class="brand-kicker">On The Dime Timing Co.</div><div class="brand-title">LIVE <span>RESULTS</span></div></div></div><select id="event" aria-label="Event"><option value="">Choose an event</option></select><div class="controls"><small id="sync" role="status">Connecting…</small><button id="pause">Pause scroll</button><button id="full">Full screen</button></div></header>
-<main><aside><h2>Race status</h2><nav id="rail"></nav></aside><article><div class="title"><img id="meetLogo" class="meet-logo" hidden alt="Event logo"><h1 id="title">Live results</h1><span id="page" class="pages"></span></div><p id="sub" class="sub">Choose an event to start the display.</p><div id="columns" class="columns"></div><div id="viewport"><div id="rows"></div></div></article></main>
+<main><aside><h2>Race status</h2><nav id="rail"></nav></aside><article><div class="title"><img id="meetLogo" class="meet-logo" hidden alt="Event logo"><h1 id="title">Live results</h1><div id="raceClock" hidden><span id="clockValue" role="timer" aria-label="Race elapsed time"></span><span id="clockCaption"></span></div></div><div class="race-meta"><p id="sub" class="sub">Choose an event to start the display.</p><span id="page" class="pages"></span></div><div id="columns" class="columns"></div><div id="viewport"><div id="rows"></div></div></article></main>
 <footer hidden><h2 id="teamTitle">Team scores</h2><div id="teams"></div></footer>
 <script src="tv.js"></script></body></html>
