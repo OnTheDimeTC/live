@@ -157,7 +157,7 @@ function draw(animate=false){
   if(showTeams){
     $("teamTitle").textContent="Team scores · "+data.method;
     const note=$("teamMedian");
-    if(note){note.hidden=!data.medianNote;note.textContent=data.medianNote?data.medianNote+" · Ranked by average time relative to division median.":"";}
+    if(note){note.hidden=!data.medianNote;note.textContent=data.medianNote?data.medianNote+" · Lowest average time difference wins. Equal displayed differences tie.":"";}
   }
   const labels=["Place","Bib","Athlete","Team",...(compact?[]:[up||data.rows.some(x=>["dnf","dns"].includes(x.result_state))?"Status"+(up?"":" / Time"):"Time"])];
   $("columns").className="columns"+(compact?" compact":"");
