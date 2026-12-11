@@ -126,7 +126,8 @@ async function refresh(){
     const resultGroups=byRace(results),entryGroups=byRace(entries),next=new Map();
     for(const r of directory){
       const rr=resultGroups.get(r.race_id)||[];
-      next.set(r.race_id,{rows:placeRows(r,entryGroups.get(r.race_id)||[],rr,event.integration_provider),teams:r.team_scoring_mode==="none"?[]:TeamScoring.standings(r,rr).teams,category:raceCategory(r)});
+      const scoring=TeamScoring.standings(r,rr);
+      next.set(r.race_id,{rows:placeRows(r,entryGroups.get(r.race_id)||[],rr,event.integration_provider),teams:scoring.teams,method:TeamScoring.methodTitle(scoring.mode),medianNote:scoring.mode==="open"?TeamScoring.medianLabel(scoring.medians):"",category:raceCategory(r)});
     }
     if(!next.has(raceId)||records.get(raceId)?.category!==next.get(raceId)?.category){page=0;nextTurn=0;}
     races=directory;records=next;acceptClocks(directory,request);
@@ -152,6 +153,12 @@ function draw(animate=false){
   $("sub").textContent=compact?r.race_name+" only recorded participant placement!":up?"Entries"+(r.scheduled_start?" · Scheduled "+new Date(r.scheduled_start).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):""):"Individual results";
   const showTeams=!up && r.team_scoring_mode!=="none";
   footer.hidden=!showTeams;
+  if(!showTeams)$("sub").textContent+=" · "+(r.team_scoring_mode==="none"?"No team scoring":data.method);
+  if(showTeams){
+    $("teamTitle").textContent="Team scores · "+data.method;
+    const note=$("teamMedian");
+    if(note){note.hidden=!data.medianNote;note.textContent=data.medianNote?data.medianNote+" · Ranked by average time relative to division median.":"";}
+  }
   const labels=["Place","Bib","Athlete","Team",...(compact?[]:[up||data.rows.some(x=>["dnf","dns"].includes(x.result_state))?"Status"+(up?"":" / Time"):"Time"])];
   $("columns").className="columns"+(compact?" compact":"");
   $("columns").innerHTML=labels.map((x,i)=>'<span class="'+(i===3?"team":i===4?"last":"")+'">'+x+'</span>').join("");
@@ -171,9 +178,9 @@ function draw(animate=false){
     return '<div class="runner'+(compact?" compact":"")+'"><span>'+esc(x.displayPlace)+'</span><span>'+esc(x.bib||"—")+'</span><span class="athlete">'+esc(name+status)+'</span><span class="team">'+esc(x.team_name||"—")+'</span>'+(compact?"":'<span class="last">'+esc(x.value)+'</span>')+'</div>';
   }).join("")||'<p class="empty">'+(up?"No entries published yet.":"Waiting for finishers.")+'</p>';
   if(showTeams){
-    $("teamTitle").textContent="Team scores · "+r.race_name;
+
     const offset=page%teamPages*perTeamPage;
-    $("teams").innerHTML=data.teams.slice(offset,offset+perTeamPage).map(g=>'<div class="teamcell"><b>'+esc(g.rank??"—")+'</b> '+esc(g.team)+(g.gender?" ("+esc(g.gender)+")":"")+' · '+esc(g.score??"NES")+'</div>').join("")||"No team scores yet.";
+    $("teams").innerHTML=data.teams.slice(offset,offset+perTeamPage).map(g=>'<div class="teamcell"><b>'+esc(g.rank??"—")+'</b> '+esc(g.team)+(g.gender?" ("+esc(g.gender)+")":"")+' <span class="team-value">'+esc(g.score??"NES")+'</span></div>').join("")||"No team scores yet.";
   }
   if(animate && previousMarkup && !matchMedia("(prefers-reduced-motion: reduce)").matches){
     const viewport=$("viewport"), current=$("rows");
