@@ -3,7 +3,7 @@ const TeamScoring = (() => {
   const methods = {
     standard: ["Standard Team Scoring — Five Finishers", "Teams need five eligible finishers in the same gender division. The first five finishers score. The lowest sum of places wins. Ties go to the better sixth finisher, then the seventh. An available finisher beats a missing one. Otherwise the teams share the place."],
     short: ["Short Team Scoring — Three Finishers", "Teams need three eligible finishers in the same gender division. The first three finishers score. Ties are decided by the fourth finisher, then the fifth. At either step, a team with a finisher at that position wins the tie over a team without one. If neither comparison breaks the tie, the teams share the place."],
-    open: ["Open Team Scoring — Gender-Adjusted Average", "Teams need at least three eligible timed finishers, and any gender mix qualifies. Each runner’s time is scored as a percentage of the median finish time for their gender division in this race. All eligible team finishers count. The lowest average percentage wins."]
+    open: ["Open Team Scoring — Gender-Adjusted Average", "Teams need at least three eligible timed finishers, and any gender mix qualifies. All eligible team finishers count. Rank uses the average of each runner’s finish time divided by their division median. The lowest average wins. The time shown is the team’s average difference from those medians."]
   };
   const nonTeams = new Set(["", "unattached", "unattached athlete", "no team", "none", "n/a", "na", "independent", "individual", "unaffiliated", "no affiliation", "-", "—"]);
   function division(value) {
@@ -60,16 +60,18 @@ const TeamScoring = (() => {
     const teams = [...groups.values()];
     for (const g of teams) {
       if (open) {
-        let sum = 0n;
+        let sum = 0n, totalDifference2 = 0n;
         g.calculation = g.runners.map(({r,gender})=>{
           const numerator = 200n * BigInt(r.elapsed_ms);
           sum += numerator * (denominator / median2.get(gender));
           const name = [r.first_name,r.last_name,r.bib ? "#"+r.bib : ""].filter(Boolean).join(" ") || String(r.registration_id || "Runner");
-          return name+" ("+percent(numerator,median2.get(gender))+")";
+          const delta2 = 2n*BigInt(r.elapsed_ms)-median2.get(gender);
+          totalDifference2 += delta2;
+          return name+" ("+gender+", "+difference(delta2,2n)+")";
         }).join(", ");
         g.sum = sum;
         g.count = BigInt(g.runners.length);
-        if (g.count >= 3n) g.score = percent(sum, denominator*g.count);
+        if (g.count >= 3n) g.score = difference(totalDifference2, 2n*g.count);
       } else {
         const places = g.runners.map(x=>x.place).sort((a,b)=>a-b);
         const top = places.slice(0,n);
@@ -91,15 +93,25 @@ const TeamScoring = (() => {
       if (g.score!==null) g.rank=prev && prev.gender===g.gender && order(prev,g)===0 ? prev.rank : position;
       prev=g;
     }
-    return {mode,teams,excluded};
+    const medians=Object.fromEntries([...median2.keys()].sort().map(g=>[g,duration(median2.get(g),2n)]));
+    return {mode,teams,excluded,medians};
   }
-  function percent(num,den) {
-    const cents=(num*200n+den)/(2n*den);
-    return String(cents/100n)+"."+String(cents%100n).padStart(2,"0")+"%";
+  function duration(num,den) {
+    const centis=((num<0n?-num:num)+5n*den)/(10n*den);
+    return String(centis/6000n)+":"+String(centis/100n%60n).padStart(2,"0")+"."+String(centis%100n).padStart(2,"0");
+  }
+  function difference(num,den) {
+    if(num===0n)return "At median";
+    const time=duration(num,den);
+    return (time==="0:00.00"?"<0:00.01":time)+(num<0n?" faster":" slower");
+  }
+  function medianLabel(medians) {
+    const values=Object.entries(medians).map(([g,t])=>g+" "+t);
+    return "Division medians: "+(values.join(" · ")||"No eligible times");
   }
   function html(race,rows,esc,filter="") {
     if (race?.team_scoring_mode === "none") return "";
-    const {mode,teams,excluded}=standings(race,rows);
+    const {mode,teams,excluded,medians}=standings(race,rows);
     const [title,description]=methods[mode];
     const shown=teams.filter(g=>mode==="open" || !filter || division(filter)===g.gender);
     const body=shown.map(g=>{
@@ -108,8 +120,8 @@ const TeamScoring = (() => {
     }).join("");
     const empty=shown.some(g=>g.rank!==null)?"":"<p>No teams qualify.</p>";
     const notes=Object.entries(excluded).map(([why,n])=>n+" excluded ("+why+")").join(", ");
-    return '<strong>'+title+'</strong><p>'+description+'</p>'+empty+
-      (body?'<div class="team-score-scroll table-wrap"><table class="team-score-table"><thead><tr><th>Rank</th><th>Team</th><th>Division</th><th>Scoring calculation</th><th>Score</th></tr></thead><tbody>'+body+'</tbody></table></div>':"")+
+    return '<strong>'+title+'</strong><p>'+description+'</p>'+(mode==="open"?"<p><strong>"+esc(medianLabel(medians))+"</strong></p>":"")+empty+
+      (body?'<div class="team-score-scroll table-wrap"><table class="team-score-table"><thead><tr><th>Rank</th><th>Team</th><th>Division</th><th>Scoring calculation</th><th>'+(mode==="open"?"Average vs. median":"Score")+'</th></tr></thead><tbody>'+body+'</tbody></table></div>':"")+
       (notes?"<p>"+notes+"</p>":"")+(shown.some(g=>g.rank===null)?"<p>NES = Not Enough Scorers.</p>":"");
   }
   async function allRows(get,url) {
@@ -120,5 +132,5 @@ const TeamScoring = (() => {
       if (page.length<500) return rows;
     }
   }
-  return {standings,html,allRows,validTeam:value=>!nonTeams.has(String(value||"").trim().toLowerCase())};
+  return {standings,html,allRows,medianLabel,methodTitle:mode=>(methods[mode]||methods.standard)[0],validTeam:value=>!nonTeams.has(String(value||"").trim().toLowerCase())};
 })();
