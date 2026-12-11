@@ -3,7 +3,7 @@ const TeamScoring = (() => {
   const methods = {
     standard: ["Standard Team Scoring — Five Finishers", "Teams need five eligible finishers in the same gender division. The first five finishers score. The lowest sum of places wins. Ties go to the better sixth finisher, then the seventh. An available finisher beats a missing one. Otherwise the teams share the place."],
     short: ["Short Team Scoring — Three Finishers", "Teams need three eligible finishers in the same gender division. The first three finishers score. Ties are decided by the fourth finisher, then the fifth. At either step, a team with a finisher at that position wins the tie over a team without one. If neither comparison breaks the tie, the teams share the place."],
-    open: ["Open Team Scoring — Gender-Adjusted Average", "Teams need at least three eligible timed finishers, and any gender mix qualifies. Subtract each runner’s division median from their finish time, then average the differences for all eligible team finishers. The lowest average wins. Teams with equal displayed differences share a place."]
+    open: ["Open Team Scoring — Average Time vs. Division Median", "Teams need at least three eligible timed finishers, and any gender mix qualifies. Subtract each runner’s division median from their finish time, then average the differences for all eligible team finishers. The lowest average wins. Teams with equal displayed differences share a place."]
   };
   const nonTeams = new Set(["", "unattached", "unattached athlete", "no team", "none", "n/a", "na", "independent", "individual", "unaffiliated", "no affiliation", "-", "—"]);
   function division(value) {
