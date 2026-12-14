@@ -35,8 +35,13 @@ function placeRows(r,entries,results,provider){
     return entries.filter(x=>!dnsIds.has(Number(x.registration_id))).map(x=>({...x,displayPlace:"—",value:x.checked_in||legacyChecked.has(Number(x.registration_id))?"Checked In":"Registered"}))
       .concat(dns.map(x=>({...x,displayPlace:"DNS",value:"DNS"}))).sort(comparePreviewBibs);
   }
-  const finish=results.filter(x=>["matched","finished","live","official"].includes(x.result_state||"matched") && Number(x.place)>0)
-    .sort((a,b)=>Number(a.place)-Number(b.place)).map(x=>({...x,displayPlace:x.place,value:x.finish_time||"—"}));
+  const finish=results.flatMap(x=>{
+    const awaitingBib=x.result_state==="pending_bib";
+    if (awaitingBib ? r.untimed_finish : !["matched","finished","live","official"].includes(x.result_state||"matched")) return [];
+    const place=Number(x.place)||(awaitingBib?Number(x.finish_number):0);
+    if (place<=0 || !Number.isFinite(place)) return [];
+    return [{...x,displayPlace:place,value:x.finish_time||"—"}];
+  }).sort((a,b)=>a.displayPlace-b.displayPlace);
   for(const state of ["dnf","dns"]){
     for(const x of results.filter(x=>x.result_state===state)){
       const provisional=state==="dnf"&&raceCategory(r)==="live"&&provider!=="milesplit";
@@ -114,7 +119,7 @@ async function refresh(){
     const request=++clockRequest;
     const [directory,results,entries]=await Promise.all([
       TeamScoring.allRows(get,"otd_public_races?"+filter+"&select=race_id,race_name,status,publication_status,timer_state,timer_elapsed_ms,timer_clock_updated_at,updated_at,untimed_finish,scheduled_start,team_scoring_mode&order=display_order.asc,created_at.asc,race_id"),
-      TeamScoring.allRows(get,"otd_public_results?"+filter+"&select=race_id,match_id,place,bib,first_name,last_name,gender,team_name,result_state,finish_time,elapsed_ms,open_team_eligible&order=race_id,match_id"),
+      TeamScoring.allRows(get,"otd_public_results?"+filter+"&select=race_id,match_id,place,bib,first_name,last_name,gender,team_name,result_state,finish_number,finish_time,elapsed_ms,open_team_eligible&order=race_id,match_id"),
       TeamScoring.allRows(get,"otd_public_entries?"+filter+"&select=race_id,registration_id,bib,first_name,last_name,team_name,checked_in&order=last_name,first_name,registration_id,race_id")
     ]);
     if(rev!==revision)return;
@@ -173,7 +178,7 @@ function draw(animate=false){
   const shown=data.rows.slice(start,start+capacity);
   const previousMarkup=$("rows").innerHTML;
   $("rows").innerHTML=shown.map(x=>{
-    const name=[x.first_name,x.last_name].filter(Boolean).join(" ")||"—";
+    const name=x.result_state==="pending_bib"?"Awaiting Bib":([x.first_name,x.last_name].filter(Boolean).join(" ")||"—");
     const status=compact&&x.provisional?" · Still running":"";
     return '<div class="runner'+(compact?" compact":"")+'"><span>'+esc(x.displayPlace)+'</span><span>'+esc(x.bib||"—")+'</span><span class="athlete">'+esc(name+status)+'</span><span class="team">'+esc(x.team_name||"—")+'</span>'+(compact?"":'<span class="last">'+esc(x.value)+'</span>')+'</div>';
   }).join("")||'<p class="empty">'+(up?"No entries published yet.":"Waiting for finishers.")+'</p>';
