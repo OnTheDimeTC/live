@@ -38,10 +38,14 @@ function placeRows(r,entries,results,provider){
   const finish=results.flatMap(x=>{
     const awaitingBib=x.result_state==="pending_bib";
     if (awaitingBib ? r.untimed_finish : !["matched","finished","live","official"].includes(x.result_state||"matched")) return [];
+    if (!awaitingBib && x.place===0) return [{...x,displayPlace:"—",value:x.finish_time||"—"}];
     const place=Number(x.place)||(awaitingBib?Number(x.finish_number):0);
     if (place<=0 || !Number.isFinite(place)) return [];
     return [{...x,displayPlace:place,value:x.finish_time||"—"}];
-  }).sort((a,b)=>a.displayPlace-b.displayPlace);
+  }).sort((a,b)=>{
+    const left=Number(a.displayPlace)||Infinity,right=Number(b.displayPlace)||Infinity;
+    return left===right?comparePreviewBibs(a,b):left-right;
+  });
   for(const state of ["dnf","dns"]){
     for(const x of results.filter(x=>x.result_state===state)){
       const provisional=state==="dnf"&&raceCategory(r)==="live"&&provider!=="milesplit";
